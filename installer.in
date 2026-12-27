@@ -1,0 +1,38 @@
+#!/bin/sh
+# LunacyOS installer. Usage: sh install.sh
+R=${ROOT:-}
+logo() { cat <<'ART'
+
+          _..._
+        .'   .::.      L U N A C Y   O S
+       :    :::::::
+       :    :::::::    hack the moon
+       `.   '::::'
+         `'-..-'
+ART
+}
+ask() { printf '%s [%s]: ' "$1" "$2"; read -r ans || exit 1; [ -n "$ans" ] || ans=$2; }
+logo
+[ -n "$R" ] || [ "$(id -u)" = 0 ] || { echo 'run as root'; exit 1; }
+echo; echo '=== Setup wizard ==='
+while :; do ask 'Computer name' lunacy; case $ans in *[!A-Za-z0-9-]*) echo 'only letters, digits, -';; *) NAME=$ans; break;; esac; done
+while :; do ask 'IP address (empty = none)' ''; case $ans in *[!0-9.]*) echo 'digits and dots only';; *) IP=$ans; break;; esac; done
+ask 'Show logo at login? y/n' y; LOGO=$ans
+echo; echo "name=$NAME  ip=${IP:-none}  logo=$LOGO"
+ask 'Install? y/n' n; [ "$ans" = y ] || { echo cancelled; exit 0; }
+set -e
+mkdir -p "$R/usr/bin" "$R/etc/init.d" "$R/etc/profile.d"
+@FILES@
+chmod 755 "$R/usr/bin/lunacy" "$R/usr/bin/lscan"
+echo "$NAME" > "$R/etc/hostname"
+cat > "$R/etc/init.d/S99lunacy" <<CFG
+#!/bin/sh
+[ "\$1" = stop ] && exit 0
+hostname $NAME
+${IP:+ip link set eth0 up && ip addr add $IP/24 dev eth0}
+exit 0
+CFG
+chmod 755 "$R/etc/init.d/S99lunacy"
+{ [ "$LOGO" != y ] || { echo "cat <<'ART'"; logo; echo ART; }; echo 'echo "type: lunacy"'; } > "$R/etc/profile.d/lunacy.sh"
+[ -n "$R" ] || "$R/etc/init.d/S99lunacy" start || echo 'network not set (no network card?)'
+echo; echo 'Done! Reboot the computer.'
