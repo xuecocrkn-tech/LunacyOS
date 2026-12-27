@@ -1,0 +1,19 @@
+#!/bin/sh
+# LunacyOS shell
+DIR=$(dirname "$0")
+printf '\n  LunacyOS 0.1\n  help - list of commands\n\n'
+while printf 'lunacy:%s# ' "$(pwd)"; read -r cmd args; do
+  case "$cmd" in
+    '') ;;
+    help) echo 'netup IP  - enable eth0 (netup 10.0.0.1)'
+          echo 'scan [NET] - find hosts (scan 10.0.0)'
+          echo 'cd DIR, exit, or any Linux command' ;;
+    netup) if [ -n "$args" ]; then
+             ip link set eth0 up && ip addr add "$args/24" dev eth0
+           else echo 'usage: netup 10.0.0.1'; fi ;;
+    scan) sh "$DIR/lscan" $args ;;
+    cd) cd ${args:-$HOME} ;;
+    exit) break ;;
+    *) sh -c "$cmd $args" ;;
+  esac
+done
